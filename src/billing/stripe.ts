@@ -1,5 +1,12 @@
 import type { Env } from "../index";
 
+/**
+ * The Stripe API version every request uses. Without it Stripe falls back to the account's
+ * default version, and accounts older than 2023-08-16 cannot complete a $0 Checkout Session:
+ * a 100%-off promotion code then fails at checkout with "Something went wrong".
+ */
+export const STRIPE_API_VERSION = "2024-06-20";
+
 export function stripeConfigured(env: Env): boolean {
   return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID);
 }
@@ -30,7 +37,7 @@ export async function createCheckoutSession(env: Env, input: { userId: string; e
   try {
     const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
-      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded" },
+      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", "stripe-version": STRIPE_API_VERSION },
       body: form,
     });
     if (!res.ok) {
@@ -55,7 +62,7 @@ export async function refundPaymentIntent(env: Env, paymentIntent: string): Prom
   try {
     const res = await fetch("https://api.stripe.com/v1/refunds", {
       method: "POST",
-      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", "idempotency-key": `refund-${paymentIntent}` },
+      headers: { authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "content-type": "application/x-www-form-urlencoded", "stripe-version": STRIPE_API_VERSION, "idempotency-key": `refund-${paymentIntent}` },
       body: new URLSearchParams({ payment_intent: paymentIntent }),
     });
     if (res.ok) return true;

@@ -99,6 +99,8 @@ describe("creating a checkout", () => {
     expect(res).toMatchObject({ status: 200, body: { url: "https://checkout.stripe.test/c/pay/cs_1" } });
     const call = stripeCalls[0]!;
     expect(call.headers.authorization).toBe("Bearer sk_test_stripe");
+    // Pinned so a 100%-off code can bring the session to $0 (needs API version 2023-08-16+).
+    expect(call.headers["stripe-version"]).toBe("2024-06-20");
     expect(Object.fromEntries(call.body)).toMatchObject({
       mode: "payment",
       "line_items[0][price]": "price_49",
@@ -154,6 +156,13 @@ describe("the Stripe webhook", () => {
     const u = await user();
     await webhook(sessionEvent(u, { amount_total: 4400 }));
     expect((await purchases(u))[0]!.amount).toBe(4400);
+  });
+
+  it("records a free checkout (a 100%-off code) as bought, with no PaymentIntent", async () => {
+    const u = await user();
+    await webhook(sessionEvent(u, { payment_status: "no_payment_required", amount_total: 0, payment_intent: null }));
+    expect((await purchases(u))[0]).toMatchObject({ status: "paid", amount: 0, stripe_payment_intent: null });
+    expect((await api("/api/me", { as: u })).body.paid).toBe(true);
   });
 
   it("is idempotent: Stripe delivering the same event again changes nothing", async () => {
