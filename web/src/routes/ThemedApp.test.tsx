@@ -141,7 +141,8 @@ describe("first-run welcome", () => {
     expect(chips).toHaveLength(8);
     await userEvent.click(chips[0]!);
     await userEvent.click(screen.getByRole("button", { name: translate(mine, "welcome.finish") }));
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/${mine}/today`));
+    // Finishing refetches four queries before it navigates; on a cold CI runner that can take longer than waitFor's default second.
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(`/${mine}/today`), { timeout: 5000 });
     const call = apiMock.mock.calls.find(([path]) => path === "/api/onboarding/complete")!;
     expect(call[1]).toMatchObject({ method: "POST", body: { reminderTime: "20:00", habit: { category: "hydration", schedule: { type: "daily" } } } });
   });
