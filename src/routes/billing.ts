@@ -95,8 +95,9 @@ async function receiveWebhook(request: Request, env: Env): Promise<Response> {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         // A completed session with payment still pending (a delayed method) is recorded only
-        // when the async event says the money arrived.
-        if (object.payment_status !== "paid") break;
+        // when the async event says the money arrived. A session a 100%-off code brought to $0
+        // completes as "no_payment_required", with no PaymentIntent, and counts as bought.
+        if (object.payment_status !== "paid" && object.payment_status !== "no_payment_required") break;
         const userId: unknown = object.client_reference_id ?? object.metadata?.user_id;
         if (typeof userId !== "string" || userId === "" || typeof object.id !== "string") {
           console.error("stripe-purchase-unattributable", { event: event.id, session: object.id });
